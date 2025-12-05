@@ -1,0 +1,23 @@
+# conf/model/resnet_distillation.yaml
+
+# Modelo B: Student con esquema teacher-student + distillation
+_target_: src.models.resnet_distillation.ResNetDistillationModule
+
+# Salida de clases (normal / anomalía, o las que uses)
+num_classes: 2
+
+# Tamaño del embedding que saldrá de ResNet18Base
+# Lo estamos alineando con tu bloque global de embeddings
+embedding_dim: ${embeddings.size}
+
+# Hiperparámetros de optimización (tomados del bloque global optim)
+lr: ${optim.lr}
+weight_decay: ${optim.weight_decay}
+
+# Opcionales en la cabeza de embedding
+use_bn_in_head: false
+dropout_p: 0.3   
+
+# Parámetros de distillation
+alpha: 0.7        # peso de la distillation (KL) vs CE
+temperature: 4.0  # suaviza logits del teacher

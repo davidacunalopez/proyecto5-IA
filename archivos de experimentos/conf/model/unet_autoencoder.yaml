@@ -1,0 +1,9 @@
+# Modelo C: Autoencoder tipo U-Net para reconstrucción.
+_target_: src.models.unet_autoencoder.UNetAutoencoderModule
+in_channels: 3
+base_channels: 32
+latent_dim: 64
+embedding_dim: ${embeddings.size}
+lr: ${optim.lr}
+weight_decay: ${optim.weight_decay}
+

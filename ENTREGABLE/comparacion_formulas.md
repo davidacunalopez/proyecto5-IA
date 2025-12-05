@@ -6,6 +6,30 @@ Este documento compara las fórmulas matemáticas escritas en `main.tex` con las
 
 **Notebook de referencia principal:** `Analisis inicial Experimento screw 4 (Mejores hiperparametros)/Proyecto_II_Implementation.ipynb`
 
+## ⚠️ IMPORTANTE: Ubicación de Archivos Fuente
+
+**Los notebooks se ejecutaron en Google Colab y hacen referencia a archivos `.py` que NO están presentes en este repositorio local.**
+
+Los archivos fuente están ubicados en:
+- **Ruta en Google Drive:** `/content/drive/MyDrive/Colab Notebooks/ProyectoIA_02/`
+- **Estructura esperada:**
+  - `src/models/resnet_distillation.py`
+  - `src/models/resnet_scratch.py`
+  - `src/models/unet_autoencoder.py`
+  - `src/utils/embeddings_eval.py`
+  - `src/utils/dim_reduction.py`
+  - `src/utils/clustering.py`
+  - `src/data/datamodule.py`
+  - `conf/` (configuraciones Hydra)
+
+**En el notebook (Cell 7 y Cell 10):**
+```python
+BASE_PATH = "/content/drive/MyDrive/Colab Notebooks/ProyectoIA_02/"
+sys.path.append(BASE_PATH)  # Para poder importar los módulos src.*
+```
+
+**Nota:** Para verificar las implementaciones de fórmulas que están en estos archivos `.py`, es necesario acceder a Google Drive o tener una copia local de esos archivos.
+
 ---
 
 ## 1. Fórmulas de Destilación (Modelo B)
@@ -26,7 +50,8 @@ Este documento compara las fórmulas matemáticas escritas en `main.tex` con las
 **Estado:** ✅ **CORRECTO** (fórmula estándar de Hinton et al.)
 - La implementación está en el código fuente del modelo (fuera del notebook).
 - Se aplica softmax con temperatura T a los logits del teacher y student.
-- **Para verificar:** Revisar el archivo `src/models/resnet_distillation.py` en el método `training_step()` o donde se calcule la pérdida de destilación.
+- **Para verificar:** Revisar el archivo `src/models/resnet_distillation.py` en Google Drive (`/content/drive/MyDrive/Colab Notebooks/ProyectoIA_02/src/models/resnet_distillation.py`) en el método `training_step()` o donde se calcule la pérdida de destilación.
+- **⚠️ Archivo no presente en repositorio local:** Este archivo está en Google Drive, no en este repositorio.
 
 ### 1.2 Pérdida Total
 
@@ -44,7 +69,8 @@ Este documento compara las fórmulas matemáticas escritas en `main.tex` con las
 **Estado:** ✅ **CORRECTO**
 - Fórmula estándar que combina pérdida de destilación y pérdida de clasificación.
 - El parámetro α controla el peso relativo.
-- **Para verificar:** Revisar `src/models/resnet_distillation.py` donde se combinan las pérdidas.
+- **Para verificar:** Revisar `src/models/resnet_distillation.py` en Google Drive donde se combinan las pérdidas.
+- **⚠️ Archivo no presente en repositorio local:** Este archivo está en Google Drive, no en este repositorio.
 
 ---
 
@@ -77,7 +103,8 @@ Este documento compara las fórmulas matemáticas escritas en `main.tex` con las
 **Estado:** ✅ **CORRECTO**
 - Media muestral: divisor N (correcto)
 - Covarianza muestral: divisor N-1 (correcto, estimador insesgado)
-- **Para verificar:** Revisar `src/utils/embeddings_eval.py` función `score_samples()` para confirmar que usa divisor N para media y N-1 para covarianza.
+- **Para verificar:** Revisar `src/utils/embeddings_eval.py` en Google Drive (`/content/drive/MyDrive/Colab Notebooks/ProyectoIA_02/src/utils/embeddings_eval.py`) función `score_samples()` para confirmar que usa divisor N para media y N-1 para covarianza.
+- **⚠️ Archivo no presente en repositorio local:** Este archivo está en Google Drive, no en este repositorio.
 
 ### 2.2 Regularización de Covarianza
 
@@ -258,7 +285,8 @@ d_{\text{Mah}}(\mathbf{z}) = \sqrt{(\mathbf{z} - \boldsymbol{\mu})^{T} \boldsymb
 **Estado:** ✅ **CORRECTO** (descripción textual)
 - La implementación está en el código fuente del modelo (fuera del notebook).
 - La descripción en main.tex es clara y estándar.
-- **Para verificar:** Revisar el archivo `src/models/unet_autoencoder.py` (o similar) donde se implementan las funciones de pérdida (L1, L2, SSIM, SSIM_L1).
+- **Para verificar:** Revisar el archivo `src/models/unet_autoencoder.py` en Google Drive (`/content/drive/MyDrive/Colab Notebooks/ProyectoIA_02/src/models/unet_autoencoder.py`) donde se implementan las funciones de pérdida (L1, L2, SSIM, SSIM_L1).
+- **⚠️ Archivo no presente en repositorio local:** Este archivo está en Google Drive, no en este repositorio.
 
 ---
 
@@ -287,13 +315,15 @@ d_{\text{Mah}}(\mathbf{z}) = \sqrt{(\mathbf{z} - \boldsymbol{\mu})^{T} \boldsymb
    - Actualizar `main.tex` línea 265 para que coincida con el valor usado (probablemente cambiar a λ = 10⁻⁵).
 
 2. **Verificar implementación de destilación:**
-   - **Ubicación:** Código fuente `src/models/resnet_distillation.py`
+   - **Ubicación:** Código fuente `src/models/resnet_distillation.py` en Google Drive (`/content/drive/MyDrive/Colab Notebooks/ProyectoIA_02/src/models/resnet_distillation.py`)
    - **Referencia en notebook:** Cell 21 (execution_count: 12) donde se instancia el modelo
+   - **⚠️ Archivo no presente en repositorio local:** Este archivo está en Google Drive.
    - Revisar el método `training_step()` o donde se calcule la pérdida de destilación para confirmar que la implementación coincide con las fórmulas del documento (líneas 118-120 y 126-128 de main.tex).
 
 3. **Verificar cálculo de media y covarianza:**
-   - **Ubicación:** Código fuente `src/utils/embeddings_eval.py` función `score_samples()`
+   - **Ubicación:** Código fuente `src/utils/embeddings_eval.py` función `score_samples()` en Google Drive (`/content/drive/MyDrive/Colab Notebooks/ProyectoIA_02/src/utils/embeddings_eval.py`)
    - **Referencia en notebook:** Cell 19 línea 972 (import) y líneas 1014-1029 (uso)
+   - **⚠️ Archivo no presente en repositorio local:** Este archivo está en Google Drive.
    - Revisar la implementación para confirmar que usa divisor N para media y N-1 para covarianza (como se especifica en main.tex líneas 253-255).
 
 ---
@@ -303,4 +333,20 @@ d_{\text{Mah}}(\mathbf{z}) = \sqrt{(\mathbf{z} - \boldsymbol{\mu})^{T} \boldsymb
 - Las fórmulas de métricas (Precision, Recall, F1) son estándar y coinciden con sklearn.
 - La implementación de Mahalanobis incluye protecciones numéricas adicionales (clipping, manejo de NaN/Inf) que no afectan la validez teórica de la fórmula.
 - El F1 score en el notebook incluye un término `1e-8` para evitar división por cero, lo cual es una práctica estándar y no afecta la fórmula teórica.
+
+## Archivos Fuente Faltantes
+
+Los siguientes archivos `.py` son referenciados en los notebooks pero **NO están presentes en este repositorio local**:
+
+1. `src/models/resnet_distillation.py` - Implementación del Modelo B (destilación)
+2. `src/models/resnet_scratch.py` - Implementación del Modelo A (desde cero)
+3. `src/models/unet_autoencoder.py` - Implementación del Modelo C (autoencoder)
+4. `src/utils/embeddings_eval.py` - Función `score_samples()` para calcular media y covarianza
+5. `src/utils/dim_reduction.py` - Funciones `apply_pca()` y `apply_tsne()`
+6. `src/utils/clustering.py` - Función `apply_dbscan()`
+7. `src/data/datamodule.py` - `MVTecDataModule` para carga de datos
+
+**Ubicación real:** Estos archivos están en Google Drive en la ruta `/content/drive/MyDrive/Colab Notebooks/ProyectoIA_02/` y se acceden desde Google Colab cuando se monta Drive.
+
+**Para verificar fórmulas en estos archivos:** Es necesario acceder a Google Drive o tener una copia local de estos archivos fuente.
 

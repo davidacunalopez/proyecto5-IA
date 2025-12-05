@@ -1,0 +1,8 @@
+# configs/logger/wandb.yaml
+_target_: pytorch_lightning.loggers.WandbLogger
+
+project: "mvtec_anomaly_detection"  # nombre del proyecto en W&B
+name: "${model_tag}_${data.categories[0]}"  # opcional: nombre del run
+save_dir: "./wandb"  # dónde guardar artefactos locales
+log_model: true       # guarda checkpoints como artefactos
+tags: []                            # opcional, puedes llenar con ["mvtec", "modelo_A"]

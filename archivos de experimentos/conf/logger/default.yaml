@@ -1,0 +1,19 @@
+# conf/logger/default.yaml
+# Logger sencillo y reproducible usando CSVLogger.
+# Este archivo se incluye desde config.yaml mediante:
+# defaults:
+#   - logger: default
+
+_target_: pytorch_lightning.loggers.CSVLogger
+
+# Carpeta donde se guardarán los logs y metrics.csv
+save_dir: ./logs
+
+# Nombre base para el experimento; se puede sobreescribir desde el loop
+name: mvtec
+
+# (Opcional pero recomendado) Añade una marca temporal en cada ejecución
+version: null   # Lightning asigna una versión automática (version_0, version_1, ...)
+
+# (Opcional) Subcarpeta donde guardar por categoría (no necesaria, pero sana)
+prefix: ""
