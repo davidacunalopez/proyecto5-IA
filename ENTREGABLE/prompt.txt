@@ -1,0 +1,150 @@
+Quiero que generes el CÓDIGO LaTeX completo para un artículo científico en Overleaf sobre un experimento de detección de anomalías con distillation, siguiendo estas instrucciones:
+
+1. FORMATO GENERAL
+- Usa clase de documento tipo `\documentclass[conference]{IEEEtran}` o similar.
+- Incluye paquetes estándar:
+  - `amsmath`, `amsfonts`, `graphicx`, `booktabs`, `caption`, `subcaption`, `hyperref`, `siunitx`.
+- El idioma del documento es ESPAÑOL (secciones, texto y figuras).
+- No inventes resultados: donde falten números, deja marcadores tipo `<F1_SCREW_STUDENT>` que yo reemplazaré.
+- Separa el código en:
+  - preámbulo,
+  - `\begin{document}`,
+  - título, autores,
+  - `\begin{abstract}...\end{abstract}`,
+  - secciones, figuras, tablas y bibliografía (vacía o con placeholders).
+
+2. CONTEXTO DEL PROYECTO
+El artículo debe documentar un experimento que responde a esta hipótesis:
+
+> “Al aplicar técnicas de destilado de modelos de grandes volúmenes de parámetros en modelos más pequeños se pueden resolver tareas igual de complejas pero con modelos más eficientes”.
+
+Se utilizaron:
+- Dataset **MVTec AD** con 10 clases seleccionadas (por ejemplo: screw, bottle, cable, capsule, grid, metal_nut, pill, toothbrush, transistor, zipper).
+- Tres modelos:
+  - **Modelo A**: CNN tipo ResNet-18 recortada (conv1, conv2_x, conv3_x) + cabeza de embedding + clasificador FC, entrenado desde cero (scratch).
+  - **Modelo B**: mismo backbone pero entrenado mediante distillation tipo teacher–student a partir del modelo A.
+  - **Modelo C**: autoencoder basado en **U-Net**, que reconstruye las imágenes y proporciona un embedding latente.
+
+Toda la implementación usa:
+- **Hydra** para configurar modelos, entrenamiento y logging.
+- **PyTorch Lightning** con `LightningModule` y `LightningDataModule`.
+- **Weights & Biases (W&B)** para registrar métricas de entrenamiento, validación, imágenes de reconstrucción, predicciones y t-SNE a lo largo de los experimentos.
+
+3. DISEÑO EXPERIMENTAL A REFLEJAR EN EL TEXTO
+El artículo debe describir claramente este flujo experimental:
+
+- **Fase 1 – Búsqueda de hiperparámetros en la clase `screw`**:
+  - Se realizaron **5 ejecuciones del notebook** variando hiperparámetros (learning rate, weight decay, dimensión del embedding, etc.).
+  - En cada ejecución se entrenaron SIMULTÁNEAMENTE los tres modelos (A, B, C) usando solo imágenes NORMALES de la clase `screw` para entrenamiento, y normales + defectuosas para validación y prueba.
+  - Todos los runs se registraron en W&B: curvas de `train_loss`/`val_loss`, `train_acc`/`val_acc`, imágenes de reconstrucción (U-Net), predicciones normal/anomalía y t-SNE de los embeddings.
+  - Tras cada ejecución, se extrajeron los **embeddings** del conjunto de validación/test, se calculó la **distancia de Mahalanobis** con respecto a la distribución de datos normales y se evaluó la detección de anomalías mediante:
+    - curva Precision–Recall,
+    - F1 máximo (`F1_max`),
+    - precisión y recall en el umbral óptimo,
+    - AUC asociado al score de Mahalanobis.
+  - **El mejor experimento fue el número 4 de los 5**, ya que obtuvo los valores más altos de `F1_max` y, en caso de empate, también un mejor AUC.
+  - **Los hiperparámetros óptimos hallados en el experimento 4 se utilizaron para todas las ejecuciones posteriores**, garantizando consistencia en la evaluación del resto de las categorías.
+
+- **Fase 2 – Generalización a las otras 9 clases de MVTec AD**:
+  - Con los hiperparámetros óptimos del experimento 4 ya fijados, el notebook se ejecutó para cada una de las **9 categorías restantes**.
+  - En cada ejecución se entrenaron nuevamente los modelos A, B y C (train solo con normales, val/test con normales + anomalías).
+  - Se repite el análisis con Mahalanobis y se obtiene, por categoría, el mejor modelo según `F1_max` y AUC.
+
+- **Evaluación de anomalías**:
+  - Para cada modelo y categoría, se calculan:
+    - media µ y covarianza Σ de los embeddings de imágenes normales,
+    - distancia de Mahalanobis para imágenes de test,
+    - `F1_max`, precisión, recall y AUC.
+  - Se resumen los resultados en tablas comparativas.
+
+- **Análisis con DBSCAN + PCA + t-SNE**:
+  - Una vez identificado el mejor modelo global de detección de anomalías (por ejemplo, aquel que logra mayor `F1_max` promedio en las 10 clases), se toma su espacio de embeddings.
+  - Se aplica:
+    - reducción de dimensionalidad con **PCA**,
+    - visualización adicional con **t-SNE**,
+    - clustering con **DBSCAN**.
+  - Se discute cómo los puntos etiquetados como ruido (`label = -1` en DBSCAN) se corresponden con anomalías según Mahalanobis y con etiquetas reales.
+
+- **Cuantización**:
+  - Se seleccionan los tres mejores modelos (entre A, B y C, para alguna(s) clase(s) representativa(s)).
+  - Se convierten a versiones cuantizadas (por ejemplo, INT8 dinámica en capas lineales).
+  - Se comparan:
+    - latencia,
+    - tamaño en disco,
+    - rendimiento en términos de F1 y AUC respecto a los modelos originales.
+
+4. SECCIONES QUE QUIERO EN EL ARTÍCULO
+Genera el código LaTeX con las siguientes secciones y subtítulos:
+
+- `\section{Introducción}`
+  - Contexto de detección de anomalías industriales.
+  - Problema de modelos grandes vs eficiencia.
+  - Formulación clara de la hipótesis.
+  - Resumen de contribuciones del trabajo.
+
+- `\section{Trabajo relacionado}`
+  - Distillation teacher–student.
+  - Anomaly detection con embeddings y Mahalanobis.
+  - Uso de MVTec AD y autoencoders (U-Net) en la literatura.
+
+- `\section{Metodología}`
+  - `\subsection{Dataset MVTec AD}`
+    - Descripción breve del dataset y de las 10 clases elegidas.
+  - `\subsection{Modelos propuestos}`
+    - Subsubsecciones para Modelo A (ResNet scratch), Modelo B (distillation) y Modelo C (U-Net autoencoder), destacando cómo se obtienen los embeddings.
+  - `\subsection{Configuración experimental}`
+    - Uso de Hydra, PyTorch Lightning, LightningDataModule y WandB.
+    - EarlyStopping.
+    - Detalles de entrenamiento: optimizador, LR, épocas, batch size, etc.
+
+- `\section{Diseño experimental}`
+  - `\subsection{Fase 1: búsqueda de hiperparámetros en la clase screw}`
+    - Explicar las 5 ejecuciones, las variaciones de hiperparámetros, cómo se eligió el experimento 4 y por qué.
+  - `\subsection{Fase 2: generalización a 9 clases adicionales}`
+    - Explicar que se reutilizan los hiperparámetros óptimos del experimento 4 y se repite el entrenamiento/evaluación.
+  - `\subsection{Definición de la evaluación de anomalías}`
+    - Fórmulas de Mahalanobis, F1, precisión, recall, AUC.
+    - Cómo se calculan con las salidas del modelo.
+
+- `\section{Resultados}`
+  - `\subsection{Comparación de modelos A, B y C}`
+    - Tabla con F1_max y AUC promedio por modelo en las 10 clases.
+    - Tablas adicionales por clase, destacando el modelo ganador y diferencias de rendimiento.
+  - `\subsection{Análisis de eficiencia y cuantización}`
+    - Tabla que muestre parámetros, tamaño en disco y latencia para modelos originales y cuantizados.
+  - `\subsection{Análisis visual de embeddings y outliers}`
+    - Figuras de t-SNE / PCA coloreadas por normal/anomalía.
+    - Resultados de DBSCAN (clusters y puntos ruido) y su relación con las etiquetas reales.
+
+- `\section{Discusión}`
+  - Interpretar resultados en relación con la hipótesis:
+    - ¿Cuánto pierde o gana el modelo distillation vs scratch?
+    - ¿Qué tanto se reduce el costo (parámetros, tamaño, latencia)?
+  - Discutir el papel del autoencoder y en qué casos es competitivo o no.
+
+- `\section{Conclusiones y trabajo futuro}`
+  - Resumir hallazgos clave.
+  - Proponer extensiones futuras: distillation en mapas de activación, mejores estrategias de cuantización, otras técnicas de anomaly detection, etc.
+
+5. TABLAS Y FIGURAS
+
+Incluye plantillas de tablas en LaTeX como:
+
+- Tabla de comparación global de modelos (F1, AUC, parámetros, tamaño, latencia).
+- Tabla por clase con F1_max y AUC de A/B/C.
+- Figuras placeholder para:
+  - reconstrucciones del autoencoder,
+  - predicciones normal/anomalía,
+  - t-SNE/PCA + DBSCAN.
+
+Usa `\begin{table}[t] ... \end{table}` con `\toprule`, `\midrule`, `\bottomrule` (paquete booktabs).
+Usa `\begin{figure}[t] ... \end{figure}` con `\includegraphics` y captions en español.
+
+6. ESTILO DEL TEXTO
+
+- El texto debe ser técnico pero claro, sin exageraciones.
+- No inventes números concretos; usa marcadores `<VALOR>` donde faltan.
+- Usa referencias cruzadas (`\ref{}`) a tablas y figuras.
+- Deja una sección de bibliografía vacía con `\bibliographystyle{IEEEtran}` y un `thebibliography` mínimo o un comentario indicando dónde irá el `.bib`.
+
+Por favor, genera ahora TODO el código LaTeX correspondiente a este artículo, siguiendo estas instrucciones.

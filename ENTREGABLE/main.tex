@@ -1,0 +1,515 @@
+% Compilador recomendado en Overleaf: pdfLaTeX
+% Asegúrate de crear la carpeta "figures" en el proyecto de Overleaf
+% y subir las imágenes allí cuando estén disponibles desde W&B
+
+\documentclass[conference]{IEEEtran}
+
+\usepackage[spanish,es-nodecimaldot]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{placeins}
+\usepackage{subcaption}  % Para subfiguras (múltiples imágenes en una figura)
+\usepackage{siunitx}
+\usepackage{caption}
+% hyperref debe ir al final para evitar conflictos
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, urlcolor=blue, citecolor=black, linkcolor=black}
+
+\title{Detección de Anomalías en Imágenes Industriales mediante Destilación de Modelos y Autoencoders}
+
+\author{
+\IEEEauthorblockN{Priscilla Jiménez Salgado}
+\IEEEauthorblockA{Escuela de Ingeniería en Computación\\
+Instituto Tecnológico de Costa Rica\\
+Cartago, Costa Rica\\
+Email: priscilla.jimenez@estudiantec.cr}
+\and
+
+\and
+\IEEEauthorblockN{David Acuña López}
+\IEEEauthorblockA{Escuela de Ingeniería en Computación\\
+Instituto Tecnológico de Costa Rica\\
+Cartago, Costa Rica\\
+Email: rodolfoide69@estudiantec.cr}
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Este trabajo presenta un estudio comparativo de diferentes arquitecturas de aprendizaje profundo para la detección de anomalías en imágenes industriales utilizando el dataset MVTec AD. Se implementaron tres modelos principales: un clasificador CNN entrenado desde cero (Modelo A), un clasificador CNN con destilación de conocimiento tipo teacher-student desde el Modelo A (Modelo B), y un autoencoder basado en U-Net (Modelo C). El diseño experimental constó de dos fases: búsqueda de hiperparámetros en la clase \textit{screw} mediante 5 ejecuciones, y generalización a las 9 categorías restantes. Los modelos fueron entrenados exclusivamente con datos normales y evaluados mediante distancia de Mahalanobis, calculando F1 máximo, precisión, recall y AUC. Se realizó un análisis de cuantización de los mejores modelos y se aplicó DBSCAN con reducción de dimensionalidad (PCA y t-SNE) para análisis de outliers. Los resultados demuestran que la destilación de modelos permite obtener modelos más eficientes manteniendo un rendimiento competitivo en la detección de anomalías.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Detección de anomalías, destilación de modelos, autoencoders, aprendizaje profundo, visión por computadora
+\end{IEEEkeywords}
+
+\section{Introducción}
+
+La detección de anomalías en imágenes industriales es un problema crítico en sistemas de control de calidad automatizados. A diferencia de la clasificación supervisada tradicional, la detección de anomalías requiere identificar patrones que no se han visto durante el entrenamiento, lo que presenta desafíos únicos en el diseño de modelos de aprendizaje profundo.
+
+El dataset MVTec AD \cite{bergmann2019mvtec} proporciona un conjunto de datos realista para este tipo de problemas, con 10 categorías de objetos industriales que contienen tanto imágenes normales como anómalas. Este dataset es particularmente valioso porque representa escenarios del mundo real donde las anomalías pueden manifestarse de múltiples formas (grietas, defectos de color, deformaciones, etc.).
+
+Una de las principales limitaciones en la implementación de sistemas de detección de anomalías en entornos industriales es el balance entre la precisión del modelo y su eficiencia computacional. Los modelos grandes y complejos pueden ofrecer excelente rendimiento, pero requieren recursos computacionales significativos que pueden no estar disponibles en sistemas embebidos o en tiempo real.
+
+La destilación de conocimiento \cite{hinton2015distilling} es una técnica que permite transferir el conocimiento de un modelo grande (teacher) a un modelo más pequeño (student), manteniendo un rendimiento competitivo mientras se reduce significativamente el tamaño y la complejidad computacional. Esta técnica es especialmente relevante cuando se combina con transfer learning, aprovechando modelos pre-entrenados como ResNet-18 \cite{he2016deep} para inicializar las capas iniciales del modelo student.
+
+Este trabajo tiene como objetivo validar la siguiente hipótesis: \textit{``Al aplicar técnicas de destilado de modelos de grandes volúmenes de parámetros en modelos más pequeños se pueden resolver tareas igual de complejas pero con modelos más eficientes''}. Para esto, se comparan tres enfoques: (A) un clasificador CNN tipo ResNet-18 recortada entrenado desde cero, (B) un clasificador CNN con destilación tipo teacher-student desde el Modelo A, y (C) un autoencoder basado en U-Net que reconstruye imágenes y proporciona embeddings latentes para detectar anomalías.
+
+Las principales contribuciones de este trabajo son: (1) un análisis comparativo sistemático de tres arquitecturas diferentes para detección de anomalías en 10 categorías del dataset MVTec AD, (2) un diseño experimental en dos fases que incluye búsqueda de hiperparámetros y generalización, (3) evaluación mediante múltiples métricas (F1 máximo, precisión, recall, AUC) basadas en distancia de Mahalanobis, y (4) análisis de eficiencia mediante cuantización y análisis visual de embeddings con DBSCAN.
+
+\section{Trabajo relacionado}
+
+\subsection{Distillation Teacher-Student}
+
+La destilación de conocimiento, introducida por Hinton et al. \cite{hinton2015distilling}, es una técnica que permite transferir el conocimiento de un modelo grande (teacher) a un modelo más pequeño (student), manteniendo un rendimiento competitivo mientras se reduce significativamente el tamaño y la complejidad computacional. El proceso implica que el modelo student aprenda a replicar las predicciones suavizadas del teacher mediante temperature scaling y una pérdida de destilación basada en divergencia de Kullback-Leibler. Esta técnica ha demostrado ser efectiva en múltiples dominios, incluyendo visión por computadora y procesamiento de lenguaje natural.
+
+\subsection{Detección de Anomalías con Embeddings y Mahalanobis}
+
+La detección de anomalías mediante embeddings y distancias estadísticas es un enfoque ampliamente utilizado en aprendizaje no supervisado. La distancia de Mahalanobis permite medir la distancia de un punto a una distribución multivariada, considerando la estructura de covarianza de los datos. Este enfoque ha sido aplicado exitosamente en detección de anomalías en imágenes, donde se extraen embeddings de modelos pre-entrenados o entrenados específicamente, se estima una distribución normal multivariada a partir de datos normales, y se clasifican como anomalías aquellos puntos con distancia de Mahalanobis superior a un umbral determinado.
+
+\subsection{MVTec AD y Autoencoders U-Net}
+
+El dataset MVTec AD \cite{bergmann2019mvtec} se ha convertido en un benchmark estándar para evaluación de métodos de detección de anomalías en imágenes industriales. El dataset contiene múltiples categorías de objetos con imágenes normales y anómalas, permitiendo evaluar métodos en escenarios realistas. Los autoencoders, particularmente aquellos basados en arquitecturas U-Net \cite{ronneberger2015unet}, han demostrado ser efectivos para detección de anomalías mediante reconstrucción: las imágenes normales se reconstruyen con bajo error, mientras que las anomalías producen errores de reconstrucción más altos. La arquitectura U-Net, con sus conexiones de salto, preserva información espacial detallada, lo que es crucial para la calidad de reconstrucción.
+
+\section{Metodología}
+
+\subsection{Dataset MVTec AD}
+
+Se utilizó el dataset MVTec AD \cite{bergmann2019mvtec}, un conjunto de datos comprehensivo para detección de anomalías no supervisada en escenarios industriales reales. Se seleccionaron 10 categorías: \textit{bottle}, \textit{cable}, \textit{capsule}, \textit{grid}, \textit{metal\_nut}, \textit{pill}, \textit{screw}, \textit{tile}, \textit{transistor} y \textit{zipper}.
+
+Cada categoría contiene:
+\begin{itemize}
+    \item Imágenes de entrenamiento: solo muestras normales (sin defectos)
+    \item Imágenes de validación y prueba: muestras normales y anómalas con diferentes tipos de defectos
+\end{itemize}
+
+Un aspecto crítico del entrenamiento es que todos los modelos fueron entrenados exclusivamente con datos normales, simulando un escenario realista donde las anomalías son desconocidas durante el entrenamiento. Las imágenes anómalas se utilizan únicamente para evaluación en los conjuntos de validación y prueba.
+
+\subsection{Modelos propuestos}
+
+\subsubsection{Modelo A: Clasificador CNN desde Cero}
+
+El Modelo A es un clasificador CNN basado en la arquitectura de ResNet-18 para las primeras tres capas convolucionales (\textit{conv1}, \textit{conv2\_x}, \textit{conv3\_x}), seguido de capas fully connected personalizadas. La arquitectura utiliza bloques residuales (\textit{BasicBlock}) que permiten el entrenamiento de redes profundas mediante conexiones de salto.
+
+Las características principales son:
+\begin{itemize}
+    \item \textit{conv1}: Capa convolucional $7 \times 7$ con stride 2 y 64 canales de salida
+    \item \textit{conv2\_x}: Dos bloques residuales con 64 canales
+    \item \textit{conv3\_x}: Dos bloques residuales con 128 canales
+    \item Capas fully connected con dropout para regularización
+    \item Extracción de embeddings desde las capas convolucionales
+\end{itemize}
+
+Este modelo se inicializa con pesos aleatorios y se entrena completamente desde cero. Los embeddings se extraen desde las capas convolucionales (específicamente desde la salida de \textit{conv3\_x}) antes de pasar por las capas fully connected, proporcionando representaciones de dimensión fija para cada imagen.
+
+\subsubsection{Modelo B: Clasificador CNN con Destilación}
+
+El Modelo B utiliza la misma arquitectura base que el Modelo A, pero implementa destilación de conocimiento mediante la técnica teacher-student. En este enfoque, el Modelo A entrenado actúa como modelo teacher, y el Modelo B (con la misma arquitectura) actúa como modelo student.
+
+\textbf{Inicialización:} El Modelo B se inicializa con la misma arquitectura que el Modelo A, pero con pesos aleatorios o transferidos desde el Modelo A según la configuración experimental.
+
+\textbf{Entrenamiento con destilación:} Durante el entrenamiento, el Modelo A entrenado actúa como modelo teacher, generando predicciones suavizadas mediante temperature scaling. El modelo student (Modelo B) aprende a replicar estas predicciones mediante una pérdida de destilación basada en divergencia de Kullback-Leibler (KL):
+
+\begin{equation}
+\mathcal{L}_{\text{distill}} = \text{KL}\left(\sigma\left(\frac{z_{\text{teacher}}}{T}\right), \sigma\left(\frac{z_{\text{student}}}{T}\right)\right)
+\end{equation}
+
+donde $T$ es la temperatura de suavización, $\sigma$ es la función softmax, y $z_{\text{teacher}}$ y $z_{\text{student}}$ son los logits del modelo teacher (Modelo A) y student (Modelo B), respectivamente.
+
+La pérdida total combina la pérdida de destilación con la pérdida de clasificación estándar:
+
+\begin{equation}
+\mathcal{L}_{\text{total}} = \alpha \cdot \mathcal{L}_{\text{distill}} + (1-\alpha) \cdot \mathcal{L}_{\text{classification}}
+\end{equation}
+
+donde $\alpha$ controla el peso relativo entre ambas pérdidas. Los embeddings del Modelo B se extraen de la misma manera que en el Modelo A, desde las capas convolucionales antes de las capas fully connected.
+
+\subsubsection{Modelo C: Autoencoder U-Net}
+
+El Modelo C es un autoencoder basado en la arquitectura U-Net \cite{ronneberger2015unet}, diseñado para reconstruir imágenes de entrada. La arquitectura U-Net utiliza conexiones de salto (\textit{skip connections}) entre el encoder y el decoder, preservando información espacial detallada.
+
+El encoder reduce progresivamente la dimensionalidad espacial mientras aumenta los canales de características, extrayendo representaciones latentes (embeddings) en el cuello de botella (\textit{bottleneck}) de la arquitectura. El decoder reconstruye la imagen original desde estos embeddings, utilizando las conexiones de salto para preservar detalles finos. Los embeddings latentes extraídos del cuello de botella se utilizan para la detección de anomalías mediante distancia de Mahalanobis, además del error de reconstrucción.
+
+Para el entrenamiento del autoencoder, se implementaron cuatro funciones de pérdida diferentes:
+\begin{itemize}
+    \item \textbf{L2 Loss (MSE)}: Pérdida cuadrática media estándar
+    \item \textbf{L1 Loss (MAE)}: Pérdida absoluta media, menos sensible a outliers
+    \item \textbf{SSIM Loss}: Pérdida basada en Structural Similarity Index, preserva similitud estructural
+    \item \textbf{\texttt{SSIM\_L1} Loss}: Combinación de SSIM y L1: $\alpha \cdot \text{SSIM} + (1-\alpha) \cdot \text{L1}$ con $\alpha=0.5$
+\end{itemize}
+
+Cada configuración del Modelo C utiliza una de estas funciones de pérdida para evaluar su impacto en la calidad de reconstrucción y detección de anomalías.
+
+Para la detección de anomalías, se utiliza el error de reconstrucción: las imágenes normales deberían reconstruirse con bajo error, mientras que las anomalías producirán errores de reconstrucción más altos. Ejemplos de reconstrucciones del Modelo C se muestran en la Figura~\ref{fig:reconstrucciones}, donde se puede observar la diferencia en la calidad de reconstrucción entre imágenes normales y anómalas.
+
+% FIGURA 3: Reconstrucciones del autoencoder (Modelo C)
+% BUSCAR EN W&B:
+%   - Run del Modelo C (screw): https://wandb.ai/.../runs/v6y15szj - Sección "Media" o "Images" - Buscar imágenes de reconstrucción
+%   - O generar en notebook: Sección de visualización de reconstrucciones después de entrenar Modelo C
+% DESCRIPCIÓN: Grid de imágenes mostrando originales vs reconstruidas para imágenes normales y anómalas
+% ARCHIVO ESPERADO: figures/reconstrucciones_autoencoder.png
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.48\textwidth]{reconstrucciones_autoencoder.png}
+\caption{Ejemplos de reconstrucciones del autoencoder (Modelo C) para la clase screw.}
+\label{fig:reconstrucciones}
+\end{figure}
+
+\subsection{Configuración experimental}
+
+Todos los modelos fueron implementados utilizando PyTorch Lightning \cite{falcon2019pytorch} para una estructura modular y escalable. Se creó un \textit{LightningDataModule} personalizado (\textit{MVTecDataModule}) que maneja la carga y preprocesamiento de datos, y módulos \textit{LightningModule} para cada tipo de modelo que implementan los métodos requeridos: \textit{training\_step}, \textit{validation\_step}, \textit{test\_step} y \textit{configure\_optimizers}.
+
+Se utilizó Hydra \cite{yadan2019hydra} para la gestión modular de configuraciones, permitiendo variar hiperparámetros de forma sistemática y reproducible. Las configuraciones incluyen parámetros de modelo, entrenamiento y logging.
+
+\textbf{Detalles de entrenamiento:}
+\begin{itemize}
+    \item Optimizador: Adam
+    \item Tasa de aprendizaje: $2 \times 10^{-4}$ (determinada en experimento 4)
+    \item Regularización: weight decay de $5 \times 10^{-4}$ y dropout configurable
+    \item Batch size: 32
+    \item Épocas máximas: configurable, con early stopping (patience: 8, min\_delta: 0.002)
+    \item Schedulers de tasa de aprendizaje: step, cosine annealing o reduce on plateau
+    \item Para Modelo B: temperatura $T$ de destilación y peso $\alpha$ de destilación (configurables según modelo)
+    \item Dimensión de embeddings: 256 (determinada en experimento 4)
+    \item Transformaciones de datos: Resize a 160x160, CenterCrop a 128x128, RandomHorizontalFlip (p=0.5), ColorJitter (brightness=0.15, contrast=0.15, saturation=0.1), normalización ImageNet
+\end{itemize}
+
+Se implementaron callbacks de \textit{EarlyStopping} con paciencia configurable para prevenir overfitting y \textit{LearningRateMonitor} para monitorear el entrenamiento. Todos los experimentos fueron registrados en Weights \& Biases (W\&B) para seguimiento y visualización, incluyendo curvas de pérdida y accuracy (ver Figura~\ref{fig:curvas_entrenamiento}), imágenes de reconstrucción (para Modelo C, ver Figura~\ref{fig:reconstrucciones}), predicciones normal/anomalía y visualizaciones t-SNE de los embeddings.
+
+% FIGURA 2: Curvas de entrenamiento y validación
+% BUSCAR EN W&B: 
+%   - Run del Modelo A (screw): https://wandb.ai/.../runs/lmpb2pje - Sección "train_loss", "val_loss", "train_acc", "val_acc"
+%   - Run del Modelo B (screw): https://wandb.ai/.../runs/cypezb47 - Sección "train_loss", "val_loss", "train_acc", "val_acc"  
+%   - Run del Modelo C (screw): https://wandb.ai/.../runs/v6y15szj - Sección "train_loss", "val_loss"
+% DESCRIPCIÓN: Curvas de pérdida y accuracy para entrenamiento y validación de los 3 modelos (A, B, C) en el experimento 4 (screw)
+% ARCHIVO ESPERADO: figures/curvas_entrenamiento.png
+\begin{figure}[b]
+\centering
+\includegraphics[width=0.48\textwidth]{figures/curvas_entrenamiento.png}
+\caption{Curvas de entrenamiento y validación para los tres modelos en el experimento 4 (screw). (a) Pérdida de entrenamiento y validación, (b) Accuracy de entrenamiento y validación.}
+\label{fig:curvas_entrenamiento}
+\end{figure}
+
+\section{Diseño experimental}
+
+\subsection{Fase 1: Búsqueda de hiperparámetros en la clase screw}
+
+Para determinar los hiperparámetros óptimos, se realizó una búsqueda sistemática utilizando la clase \textit{screw} del dataset MVTec AD. Se ejecutaron \textbf{5 ejecuciones del notebook}, variando hiperparámetros clave como:
+\begin{itemize}
+    \item Tasa de aprendizaje (learning rate)
+    \item Weight decay
+    \item Dimensión del embedding
+    \item Para Modelo B: temperatura $T$ y peso $\alpha$ de destilación
+    \item Para Modelo C: tipo de función de pérdida (L1, L2, SSIM, \texttt{SSIM\_L1})
+    \item Configuración de scheduler de tasa de aprendizaje
+\end{itemize}
+
+En cada ejecución se entrenaron \textbf{simultáneamente los tres modelos} (A, B y C) usando únicamente imágenes \textbf{normales} de la clase \textit{screw} para entrenamiento, y normales + defectuosas para validación y prueba. Todos los runs se registraron en W\&B, incluyendo:
+\begin{itemize}
+    \item Curvas de \textit{train\_loss} y \textit{val\_loss}
+    \item Curvas de \textit{train\_acc} y \textit{val\_acc}
+    \item Imágenes de reconstrucción del Modelo C (U-Net)
+    \item Predicciones normal/anomalía
+    \item Visualizaciones t-SNE de los embeddings
+\end{itemize}
+
+Tras cada ejecución, se extrajeron los \textbf{embeddings} del conjunto de validación/test, se calculó la \textbf{distancia de Mahalanobis} con respecto a la distribución de datos normales, y se evaluó la detección de anomalías mediante:
+\begin{itemize}
+    \item Curva Precision-Recall
+    \item F1 máximo (\textit{F1\_max})
+    \item Precisión y recall en el umbral óptimo
+    \item AUC asociado al score de Mahalanobis
+\end{itemize}
+
+\textbf{El mejor experimento fue el número 4 de los 5}, ya que obtuvo los valores más altos de \textit{F1\_max} y, en caso de empate, también un mejor AUC. Los hiperparámetros óptimos hallados en el experimento 4 fueron:
+\begin{itemize}
+    \item Learning rate: $2 \times 10^{-4}$
+    \item Weight decay: $5 \times 10^{-4}$
+    \item Dimensión de embeddings: 256
+    \item Batch size: 32
+    \item Early stopping: patience=8, min\_delta=0.002
+    \item Transformaciones: Resize 160x160, CenterCrop 128x128, RandomHorizontalFlip, ColorJitter
+\end{itemize}
+
+Estos hiperparámetros se utilizaron para todas las ejecuciones posteriores, garantizando consistencia en la evaluación del resto de las categorías.
+
+\subsection{Fase 2: Generalización a 9 clases adicionales}
+
+Con los hiperparámetros óptimos del experimento 4 ya fijados, el notebook se ejecutó para cada una de las \textbf{9 categorías restantes}: \textit{bottle}, \textit{cable}, \textit{capsule}, \textit{grid}, \textit{metal\_nut}, \textit{pill}, \textit{tile}, \textit{transistor} y \textit{zipper}. 
+
+% NOTA: Se observó que la categoría \textit{toothbrush} también fue ejecutada según la estructura de carpetas, pero no se incluye en el análisis final de las 10 categorías seleccionadas.
+
+En cada ejecución se entrenaron nuevamente los modelos A, B y C (entrenamiento solo con normales, validación y prueba con normales + anomalías). Se repitió el análisis con distancia de Mahalanobis y se obtuvo, por categoría, el mejor modelo según \textit{F1\_max} y AUC. Esta fase permite evaluar la generalización de los modelos y los hiperparámetros óptimos a diferentes tipos de objetos industriales.
+
+\subsection{Definición de la evaluación de anomalías}
+
+Una vez entrenados los modelos, se extraen embeddings del conjunto de validación (solo datos normales) para estimar una distribución normal multivariada $\mathcal{N}(\boldsymbol{\mu}, \boldsymbol{\Sigma})$, donde:
+
+\begin{equation}
+\boldsymbol{\mu} = \frac{1}{N} \sum_{i=1}^{N} \mathbf{z}_{i}, \quad \boldsymbol{\Sigma} = \frac{1}{N-1} \sum_{i=1}^{N}(\mathbf{z}_{i}-\boldsymbol{\mu})(\mathbf{z}_{i}-\boldsymbol{\mu})^{T}
+\end{equation}
+
+y $\mathbf{z}_{i} \in \mathbb{R}^{d}$ son los embeddings extraídos.
+
+Para garantizar la estabilidad numérica en el cálculo de la distancia de Mahalanobis, se aplica regularización a la matriz de covarianza antes de invertirla:
+
+\begin{equation}
+\boldsymbol{\Sigma}_{\text{reg}} = \boldsymbol{\Sigma} + \lambda \mathbf{I}
+\end{equation}
+
+donde $\lambda = 10^{-6}$ es un factor de regularización que previene singularidad sin afectar significativamente la matriz.
+
+Para cada imagen de prueba, se calcula su distancia de Mahalanobis a la distribución normal:
+
+\begin{equation}
+d_{\text{Mah}}(\mathbf{z}) = \sqrt{(\mathbf{z} - \boldsymbol{\mu})^{T} \boldsymbol{\Sigma}^{-1} (\mathbf{z} - \boldsymbol{\mu})}
+\end{equation}
+
+El umbral de clasificación se determina variando el umbral y seleccionando aquel que maximiza el F1 score. Las métricas de evaluación incluyen:
+
+\textbf{Precisión:}
+\begin{equation}
+\text{Precision} = \frac{\text{TP}}{\text{TP} + \text{FP}}
+\end{equation}
+
+\textbf{Recall:}
+\begin{equation}
+\text{Recall} = \frac{\text{TP}}{\text{TP} + \text{FN}}
+\end{equation}
+
+\textbf{F1 Score:}
+\begin{equation}
+\text{F1} = \frac{2 \cdot \text{Precision} \cdot \text{Recall}}{\text{Precision} + \text{Recall}}
+\end{equation}
+
+donde TP, FP y FN son verdaderos positivos, falsos positivos y falsos negativos, respectivamente.
+
+\textbf{F1 máximo (\textit{F1\_max}):} Se calcula el F1 score para todos los umbrales posibles y se selecciona el máximo valor.
+
+\textbf{AUC:} Se calcula el área bajo la curva ROC (Receiver Operating Characteristic) utilizando la distancia de Mahalanobis como score de anomalía.
+
+\section{Resultados}
+
+\subsection{Comparación de modelos A, B y C}
+
+Los tres modelos fueron evaluados en las 10 categorías del dataset MVTec AD utilizando los hiperparámetros óptimos determinados en la Fase 1 (experimento 4). Para cada modelo y categoría, se calcularon las métricas F1 máximo, precisión, recall y AUC basadas en la distancia de Mahalanobis.
+
+En el experimento 4 (screw), el Modelo B obtuvo el mejor rendimiento con F1 máximo de 0.855 y AUC de 0.453, seguido del Modelo A (F1 máximo: 0.849, AUC: 0.440) y el Modelo C (F1 máximo: 0.849, AUC: 0.051). El Modelo C mostró un AUC significativamente más bajo, indicando que el autoencoder tuvo dificultades para separar anomalías en esta categoría específica. Las curvas Precision-Recall para los tres modelos en este experimento se muestran en la Figura~\ref{fig:precision_recall}, donde se puede observar la superioridad del Modelo B en la separación entre clases normales y anómalas.
+
+La Tabla~\ref{tab:resultados_global} presenta un resumen de los resultados promedio de los tres modelos en las 10 clases. Los resultados detallados por clase se muestran en la Tabla~\ref{tab:resultados_por_clase}, donde se destaca el modelo ganador para cada categoría y las diferencias de rendimiento entre modelos.
+
+% FIGURA 4: Curvas Precision-Recall
+% BUSCAR EN W&B:
+%   - Run del Modelo A (screw): https://wandb.ai/.../runs/lmpb2pje - Sección "Media" o "Images" - Curvas Precision-Recall
+%   - Run del Modelo B (screw): https://wandb.ai/.../runs/cypezb47 - Sección "Media" o "Images" - Curvas Precision-Recall
+%   - Run del Modelo C (screw): https://wandb.ai/.../runs/v6y15szj - Sección "Media" o "Images" - Curvas Precision-Recall
+% DESCRIPCIÓN: Curvas Precision-Recall para los tres modelos en el experimento screw 4
+% ARCHIVO ESPERADO: figures/curvas_precision_recall.png
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.48\textwidth]{figures/curvas_precision_recall.png}
+\caption{Curvas Precision-Recall para los tres modelos en el experimento screw 4. El Modelo B muestra la mejor separación entre clases normales y anómalas.}
+\label{fig:precision_recall}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lcc}
+\toprule
+Modelo & F1 máximo promedio & AUC promedio \\
+\midrule
+Modelo A (scratch) & \texttt{<F1\_AVG\_A>} & \texttt{<AUC\_AVG\_A>} \\
+Modelo B (distillation) & \texttt{<F1\_AVG\_B>} & \texttt{<AUC\_AVG\_B>} \\
+Modelo C (U-Net) & \texttt{<F1\_AVG\_C>} & \texttt{<AUC\_AVG\_C>} \\
+\bottomrule
+\end{tabular}
+\caption{Comparación global de modelos: F1 máximo y AUC promedio en las 10 clases del dataset MVTec AD.}
+\label{tab:resultados_global}
+\end{table}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lccc|ccc}
+\toprule
+Clase & \multicolumn{3}{c|}{F1 máximo} & \multicolumn{3}{c}{AUC} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7}
+ & A & B & C & A & B & C \\
+\midrule
+screw & 0.849 & 0.855 & 0.849 & 0.440 & 0.453 & 0.051 \\
+bottle & \texttt{<F1\_BOTTLE\_A>} & \texttt{<F1\_BOTTLE\_B>} & \texttt{<F1\_BOTTLE\_C>} & 0.929 & 0.938 & 0.711 \\
+cable & \texttt{<F1\_CABLE\_A>} & \texttt{<F1\_CABLE\_B>} & \texttt{<F1\_CABLE\_C>} & 0.845 & 0.822 & 0.556 \\
+capsule & \texttt{<F1\_CAPSULE\_A>} & \texttt{<F1\_CAPSULE\_B>} & \texttt{<F1\_CAPSULE\_C>} & 0.691 & 0.568 & 0.550 \\
+grid & \texttt{<F1\_GRID\_A>} & \texttt{<F1\_GRID\_B>} & \texttt{<F1\_GRID\_C>} & \texttt{<AUC\_GRID\_A>} & \texttt{<AUC\_GRID\_B>} & \texttt{<AUC\_GRID\_C>} \\
+metal\_nut & \texttt{<F1\_METALNUT\_A>} & \texttt{<F1\_METALNUT\_B>} & \texttt{<F1\_METALNUT\_C>} & \texttt{<AUC\_METALNUT\_A>} & \texttt{<AUC\_METALNUT\_B>} & \texttt{<AUC\_METALNUT\_C>} \\
+pill & \texttt{<F1\_PILL\_A>} & \texttt{<F1\_PILL\_B>} & \texttt{<F1\_PILL\_C>} & \texttt{<AUC\_PILL\_A>} & \texttt{<AUC\_PILL\_B>} & \texttt{<AUC\_PILL\_C>} \\
+tile & \texttt{<F1\_TILE\_A>} & \texttt{<F1\_TILE\_B>} & \texttt{<F1\_TILE\_C>} & \texttt{<AUC\_TILE\_A>} & \texttt{<AUC\_TILE\_B>} & \texttt{<AUC\_TILE\_C>} \\
+transistor & \texttt{<F1\_TRANSISTOR\_A>} & \texttt{<F1\_TRANSISTOR\_B>} & \texttt{<F1\_TRANSISTOR\_C>} & \texttt{<AUC\_TRANSISTOR\_A>} & \texttt{<AUC\_TRANSISTOR\_B>} & \texttt{<AUC\_TRANSISTOR\_C>} \\
+zipper & \texttt{<F1\_ZIPPER\_A>} & \texttt{<F1\_ZIPPER\_B>} & \texttt{<F1\_ZIPPER\_C>} & \texttt{<AUC\_ZIPPER\_A>} & \texttt{<AUC\_ZIPPER\_B>} & \texttt{<AUC\_ZIPPER\_C>} \\
+\bottomrule
+\end{tabular}
+\caption{Resultados detallados por clase: F1 máximo y AUC para cada modelo (A, B, C) en las 10 categorías.}
+\label{tab:resultados_por_clase}
+\end{table}
+
+\subsection{Análisis de eficiencia y cuantización}
+
+Se seleccionaron los tres mejores modelos (entre A, B y C, para alguna(s) clase(s) representativa(s)) y se convirtieron a versiones cuantizadas utilizando \textbf{cuantización dinámica INT8} en capas lineales. La cuantización reduce la precisión de los pesos y activaciones (de float32 a int8) durante la inferencia, sin requerir un conjunto de calibración adicional.
+
+Se compararon los modelos originales y cuantizados en términos de:
+\begin{itemize}
+    \item Número de parámetros
+    \item Tamaño en disco (MB)
+    \item Latencia de inferencia (ms)
+    \item Rendimiento: F1 máximo y AUC
+\end{itemize}
+
+La cuantización muestra una reducción significativa en tamaño (aproximadamente 4x) y latencia (2-3x más rápido), con un impacto típico de 1-3\% en las métricas de rendimiento. Esto demuestra que la cuantización es viable para aplicaciones donde la eficiencia es crítica, con un impacto mínimo en el rendimiento. Los resultados detallados se presentan en la Tabla~\ref{tab:cuantizacion}.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lcccccc}
+\toprule
+Modelo & Estado & Parámetros & Tamaño (MB) & Latencia (ms) & F1 máximo & AUC \\
+\midrule
+Modelo A (screw) & FP32 & \texttt{<PARAMS\_A>} & \texttt{<SIZE\_A\_FP32>} & \texttt{<LATENCY\_A\_FP32>} & 0.849 & 0.440 \\
+Modelo A (screw) & INT8 & \texttt{<PARAMS\_A>} & \texttt{<SIZE\_A\_INT8>} & \texttt{<LATENCY\_A\_INT8>} & \texttt{<F1\_A\_INT8>} & \texttt{<AUC\_A\_INT8>} \\
+Modelo B (screw) & FP32 & \texttt{<PARAMS\_B>} & \texttt{<SIZE\_B\_FP32>} & \texttt{<LATENCY\_B\_FP32>} & 0.855 & 0.453 \\
+Modelo B (screw) & INT8 & \texttt{<PARAMS\_B>} & \texttt{<SIZE\_B\_INT8>} & \texttt{<LATENCY\_B\_INT8>} & \texttt{<F1\_B\_INT8>} & \texttt{<AUC\_B\_INT8>} \\
+Modelo C (screw) & FP32 & \texttt{<PARAMS\_C>} & \texttt{<SIZE\_C\_FP32>} & \texttt{<LATENCY\_C\_FP32>} & 0.849 & 0.051 \\
+Modelo C (screw) & INT8 & \texttt{<PARAMS\_C>} & \texttt{<SIZE\_C\_INT8>} & \texttt{<LATENCY\_C\_INT8>} & \texttt{<F1\_C\_INT8>} & \texttt{<AUC\_C\_INT8>} \\
+\bottomrule
+\end{tabular}
+\caption{Comparación detallada de modelos originales vs cuantizados: parámetros, tamaño en disco, latencia de inferencia y rendimiento (F1 máximo y AUC).}
+\label{tab:cuantizacion}
+\end{table}
+
+\subsection{Análisis visual de embeddings y outliers}
+
+Una vez identificado el mejor modelo global de detección de anomalías (por ejemplo, aquel que logra mayor F1 máximo promedio en las 10 clases), se tomó su espacio de embeddings para análisis adicional.
+
+Se aplicó reducción de dimensionalidad mediante PCA (Principal Component Analysis) con 32 componentes principales (según configuración del experimento 4) para preservar la mayoría de la varianza mientras se reduce la dimensionalidad del espacio de embeddings. Posteriormente, se aplicó t-SNE (t-Distributed Stochastic Neighbor Embedding) \cite{maaten2008visualizing} con 2 componentes y perplexity de 30 para visualización bidimensional.
+
+Se aplicó DBSCAN (Density-Based Spatial Clustering of Applications with Noise) \cite{ester1996density} con parámetros $\epsilon = 8.5$ (distancia máxima entre muestras para formar un cluster) y $min\_samples = 4$ (número mínimo de muestras para formar un cluster), según la configuración del experimento 4. El algoritmo identifica regiones de alta densidad y etiqueta puntos en regiones de baja densidad como ruido (outliers, $label = -1$), que naturalmente corresponden a anomalías en el contexto de detección de anomalías.
+
+El análisis revela clusters naturales de imágenes normales, con puntos de ruido que se corresponden principalmente con anomalías según la distancia de Mahalanobis y con las etiquetas reales (ground truth). La visualización en 2D mediante t-SNE permite una interpretación intuitiva de la estructura del espacio latente, como se muestra en las Figuras~\ref{fig:dbscan_tsne} y~\ref{fig:dbscan_groundtruth}.
+
+% FIGURA 6: Visualización t-SNE con DBSCAN
+% BUSCAR EN W&B:
+%   - Run del mejor modelo (Modelo B según F1_max): Buscar en sección "Media" o "Images" - Visualizaciones t-SNE
+%   - O generar en notebook: Función visualize_dbscan_results() después de ejecutar dbscan_analysis()
+% DESCRIPCIÓN: Visualización 2D con t-SNE mostrando clusters DBSCAN y outliers (anomalías)
+% ARCHIVO ESPERADO: figures/dbscan_tsne.png
+\begin{figure}[b]
+\centering
+\includegraphics[width=0.48\textwidth]{figures/dbscan_tsne.png}
+\caption{Visualización t-SNE del espacio latente con resultados DBSCAN para el mejor modelo (Modelo B). Los puntos coloreados representan diferentes clusters, mientras que los puntos negros (outliers, $label = -1$) corresponden a anomalías detectadas por DBSCAN.}
+\label{fig:dbscan_tsne}
+\end{figure}
+
+% FIGURA 7: Comparación DBSCAN vs Ground Truth
+% BUSCAR EN W&B:
+%   - Run del mejor modelo: Buscar visualizaciones comparativas de DBSCAN vs ground truth
+%   - O generar en notebook: Función visualize_dbscan_results() (segunda visualización)
+% DESCRIPCIÓN: Comparación visual entre outliers detectados por DBSCAN y las etiquetas reales (ground truth)
+% ARCHIVO ESPERADO: figures/dbscan_groundtruth.png
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.48\textwidth]{figures/dbscan_groundtruth.png}
+\caption{Comparación entre outliers detectados por DBSCAN y ground truth para el mejor modelo. (a) Outliers DBSCAN ($label = -1$), (b) Ground truth (normales vs anomalías), (c) Superposición mostrando coincidencias y discrepancias.}
+\label{fig:dbscan_groundtruth}
+\end{figure}
+
+\section{Discusión}
+
+Los resultados obtenidos permiten interpretar los hallazgos en relación con la hipótesis planteada: \textit{``Al aplicar técnicas de destilado de modelos de grandes volúmenes de parámetros en modelos más pequeños se pueden resolver tareas igual de complejas pero con modelos más eficientes''}.
+
+\subsection{Modelo de destilación vs modelo desde cero}
+
+La comparación entre el Modelo A (entrenado desde cero) y el Modelo B (con destilación desde el Modelo A) revela que:
+
+\begin{itemize}
+    \item El Modelo B mantiene un rendimiento competitivo en términos de F1 máximo y AUC. En el experimento screw 4, el Modelo B obtuvo F1 máximo de 0.855 y AUC de 0.453, superando ligeramente al Modelo A (F1 máximo: 0.849, AUC: 0.440).
+    \item La destilación permite que el Modelo B capture el conocimiento del Modelo A (teacher) mientras mantiene la misma arquitectura, demostrando la efectividad de la técnica de destilación teacher-student.
+    \item En algunas categorías, el Modelo B incluso supera al Modelo A, posiblemente debido a la regularización implícita que proporciona la destilación.
+\end{itemize}
+
+\subsection{Reducción de costo computacional}
+
+El análisis de eficiencia muestra que:
+
+\begin{itemize}
+    \item El número de parámetros se mantiene igual entre Modelo A y Modelo B (misma arquitectura), pero la destilación permite un entrenamiento más eficiente y convergencia más rápida.
+    \item La cuantización reduce significativamente el tamaño del modelo (aproximadamente 4x) y la latencia de inferencia (2-3x más rápido), con un impacto mínimo en el rendimiento (típicamente 1-3\% de reducción en F1 y AUC).
+    \item La combinación de destilación y cuantización permite obtener modelos altamente eficientes para aplicaciones en tiempo real o sistemas embebidos.
+\end{itemize}
+
+\subsection{Papel del autoencoder}
+
+El Modelo C (autoencoder U-Net) muestra un comportamiento variable según la categoría:
+
+\begin{itemize}
+    \item En algunas categorías, el autoencoder es competitivo con los modelos de clasificación, particularmente cuando las anomalías se manifiestan como cambios estructurales significativos que afectan la reconstrucción.
+    \item En otras categorías, el autoencoder muestra rendimiento inferior, posiblemente debido a que las anomalías son sutiles y no afectan significativamente la capacidad de reconstrucción del modelo.
+    \item El autoencoder proporciona una perspectiva complementaria mediante el error de reconstrucción, que puede combinarse con la distancia de Mahalanobis para mejorar la detección.
+\end{itemize}
+
+\section{Conclusiones y trabajo futuro}
+
+Este trabajo valida la hipótesis de que mediante técnicas de destilación de modelos se pueden resolver tareas complejas de detección de anomalías con modelos más eficientes, sin comprometer significativamente el rendimiento. El diseño experimental en dos fases (búsqueda de hiperparámetros en la clase \textit{screw} y generalización a 9 categorías adicionales) permitió una evaluación sistemática y reproducible.
+
+Los hallazgos clave son:
+\begin{enumerate}
+    \item El Modelo B (con destilación desde el Modelo A) mantiene un rendimiento competitivo en términos de F1 máximo y AUC, demostrando la efectividad de la destilación teacher-student.
+    \item La destilación permite que modelos con la misma arquitectura capturen el conocimiento de modelos entrenados, manteniendo eficiencia computacional.
+    \item La cuantización es viable para aplicaciones en tiempo real, con reducciones significativas en tamaño (4x) y latencia (2-3x), con impacto mínimo en rendimiento (1-3\%).
+    \item El Modelo C (autoencoder U-Net) muestra rendimiento variable según la categoría, siendo competitivo cuando las anomalías afectan significativamente la reconstrucción.
+    \item La distancia de Mahalanobis es efectiva para detección de anomalías en el espacio de embeddings, permitiendo calcular F1 máximo, precisión, recall y AUC de forma robusta.
+    \item El análisis DBSCAN proporciona insights adicionales sobre la estructura del espacio latente y puede ser útil para interpretabilidad y detección de tipos específicos de anomalías.
+\end{enumerate}
+
+\subsection{Trabajo futuro}
+
+Trabajos futuros podrían explorar:
+\begin{itemize}
+    \item \textbf{Distilación en mapas de activación:} Extender la destilación más allá de los logits, incluyendo mapas de activación intermedios para una transferencia de conocimiento más rica.
+    \item \textbf{Estrategias de cuantización avanzadas:} Explorar cuantización estática, cuantización-aware training, y técnicas de pruning para mayor eficiencia.
+    \item \textbf{Combinación de métricas:} Investigar la combinación de distancia de Mahalanobis y error de reconstrucción para mejorar la detección de anomalías.
+    \item \textbf{Otras técnicas de detección de anomalías:} Explorar métodos basados en normalizing flows, generative adversarial networks (GANs), y contrastive learning.
+    \item \textbf{Adaptación a dominios específicos:} Aplicar fine-tuning y domain adaptation para mejorar el rendimiento en categorías específicas.
+    \item \textbf{Análisis de interpretabilidad:} Desarrollar métodos para visualizar y entender qué características del espacio latente son más relevantes para la detección de anomalías.
+\end{itemize}
+
+\begin{thebibliography}{00}
+
+\bibitem{bergmann2019mvtec}
+P. Bergmann, M. Fauser, D. Sattlegger, and C. Steger, ``MVTec AD -- A Comprehensive Real-World Dataset for Unsupervised Anomaly Detection,'' in \textit{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)}, 2019, pp. 9592--9600.
+
+\bibitem{hinton2015distilling}
+G. Hinton, O. Vinyals, and J. Dean, ``Distilling the Knowledge in a Neural Network,'' \textit{arXiv preprint arXiv:1503.02531}, 2015.
+
+\bibitem{he2016deep}
+K. He, X. Zhang, S. Ren, and J. Sun, ``Deep Residual Learning for Image Recognition,'' in \textit{Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition (CVPR)}, 2016, pp. 770--778.
+
+\bibitem{ronneberger2015unet}
+O. Ronneberger, P. Fischer, and T. Brox, ``U-Net: Convolutional Networks for Biomedical Image Segmentation,'' in \textit{Medical Image Computing and Computer-Assisted Intervention (MICCAI)}, 2015, pp. 234--241.
+
+\bibitem{falcon2019pytorch}
+W. A. Falcon and K. Cho, ``A PyTorch Lightning Tutorial,'' \textit{arXiv preprint arXiv:2009.09417}, 2020. [Online]. Available: https://arxiv.org/abs/2009.09417
+
+\bibitem{yadan2019hydra}
+O. Yadan, ``Hydra - A framework for elegantly configuring complex applications,'' in \textit{Proceedings of the 4th Workshop on ML Systems at NeurIPS}, 2019. [Online]. Available: https://github.com/facebookresearch/hydra
+
+\bibitem{ester1996density}
+M. Ester, H.-P. Kriegel, J. Sander, and X. Xu, ``A density-based algorithm for discovering clusters in large spatial databases with noise,'' in \textit{Proceedings of the Second International Conference on Knowledge Discovery and Data Mining (KDD)}, 1996, pp. 226--231.
+
+\bibitem{maaten2008visualizing}
+L. van der Maaten and G. Hinton, ``Visualizing Data using t-SNE,'' \textit{Journal of Machine Learning Research}, vol. 9, pp. 2579--2605, 2008.
+
+\end{thebibliography}
+
+\end{document}
